@@ -6,12 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
   
-  <!-- PEMANGGILAN CSS BAWAAN -->
   <link rel="stylesheet" href="./css/terminal.css">
+  <!-- LIBRARY RINGAN PEMINDAI QR/BARCODE KAMERA HP -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   
-  <!-- CSS TAMBAHAN: MODERN UI & ANIMASI BACKGROUND -->
   <style>
-    /* Animasi Background Gradient */
     body {
       margin: 0;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -30,30 +29,47 @@
       100% { background-position: 0% 50%; }
     }
 
-    /* Efek Glassmorphism untuk Card Utama */
     .card {
       background: rgba(255, 255, 255, 0.1);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 20px;
-      padding: 30px;
+      padding: 25px;
       width: 90%;
       max-width: 500px;
       box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
       text-align: center;
     }
 
-    h2 { margin-top: 0; font-weight: 600; letter-spacing: 1px; color: #fff;}
+    h2 { margin-top: 0; margin-bottom: 12px; font-weight: 600; letter-spacing: 1px; color: #fff; }
+
+    #pilihPosGerbang {
+      padding: 8px 18px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(15, 32, 39, 0.75);
+      color: #ffffff;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+      outline: none;
+      margin-bottom: 14px;
+      transition: 0.3s;
+    }
+    #pilihPosGerbang:hover, #pilihPosGerbang:focus {
+      border-color: #4facfe;
+      box-shadow: 0 0 10px rgba(79, 172, 254, 0.4);
+    }
+    #pilihPosGerbang option { background: #1e3c72; color: #ffffff; }
     
-    /* Styling Input NFC agar lebih elegan */
     #nfcSimulator {
       width: 90%;
       padding: 12px;
-      margin-top: 10px;
+      margin-top: 8px;
       border-radius: 8px;
       border: 1px solid rgba(255,255,255,0.3);
-      background: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.95);
       font-size: 16px;
       text-align: center;
       transition: all 0.3s;
@@ -63,8 +79,7 @@
     .status { font-weight: bold; margin-bottom: 15px; font-size: 1.1em; }
     #gpsStatusText { color: #ff6b6b !important; }
     
-    /* Tombol GPS & Login */
-    .gps-btn, .login-btn {
+    .gps-btn, .login-btn, .cam-btn {
       background: rgba(255, 255, 255, 0.15);
       border: 1px solid rgba(255,255,255,0.3);
       color: white;
@@ -75,57 +90,78 @@
       transition: 0.3s;
       text-decoration: none;
       display: inline-block;
+      margin-top: 10px;
     }
-    .gps-btn:hover, .login-btn:hover { background: rgba(255, 255, 255, 0.3); }
+    .cam-btn {
+      background: rgba(46, 204, 113, 0.25);
+      border-color: #2ecc71;
+    }
+    .cam-btn.active {
+      background: rgba(231, 76, 60, 0.35);
+      border-color: #e74c3c;
+    }
+    .gps-btn:hover, .login-btn:hover, .cam-btn:hover { background: rgba(255, 255, 255, 0.3); }
+
+    /* Kotak Kamera QR/Barcode */
+    #qr-reader {
+      width: 100%;
+      max-width: 340px;
+      margin: 15px auto 0 auto;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.3);
+      display: none;
+    }
+
     hr { border-color: rgba(255,255,255,0.1); margin: 20px 0; }
   </style>
-
-  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 </head>
 <body>
   <div class="card">
     <h2>🎓 Terminal Absensi Siswa</h2>
-    <div class="status" id="statusText" style="color: #feca57;">Memuat Engine AI...</div>
+
+    <!-- PILIHAN POS GERBANG -->
+    <div>
+      <select id="pilihPosGerbang" title="Pilih Pos Gerbang Perangkat Ini">
+        <option value="GERBANG-1">📍 Pos: Gerbang 1 (Utama)</option>
+        <option value="GERBANG-2">📍 Pos: Gerbang 2</option>
+        <option value="GERBANG-3">📍 Pos: Gerbang 3</option>
+        <option value="GERBANG-4">📍 Pos: Gerbang 4</option>
+        <option value="GERBANG-5">📍 Pos: Gerbang 5</option>
+      </select>
+    </div>
+
+    <div class="status" id="statusText" style="color: #feca57;">Memuat Data Siswa...</div>
     
     <!-- Tombol Verifikasi Lokasi -->
     <button class="gps-btn" id="btnGps" onclick="prosesAbsensiGPS()">📍 Verifikasi Lokasi Perangkat</button>
     <p id="gpsStatusText" style="font-size: 13px; font-weight:bold; margin-top: 10px; margin-bottom: 15px;">Sistem terkunci. Verifikasi GPS dibutuhkan.</p>
 
     <div id="standby-ui">
-      <p style="font-size: 14px; opacity: 0.8;"><b>Faktor Pertama: Tap Kartu / Scan Barcode</b></p>
+      <p style="font-size: 14px; opacity: 0.85; margin-bottom: 6px;"><b>Tap Kartu RFID / Scan Barcode Siswa</b></p>
       
-      <!-- Area NFC -->
       <div class="method-box" id="boxNfc">
-        <input type="text" id="nfcSimulator" placeholder="📡 Fokus di sini & Tap Kartu / Barcode" disabled autocomplete="off">
+        <input type="text" id="nfcSimulator" placeholder="📡 Fokus di sini & Scan Barcode / Kartu" disabled autocomplete="off">
       </div>
-      
-      <!-- Area Fingerprint DISIMPAN/DISEMBUNYIKAN SEMENTARA -->
-      <!-- <div class="method-box" id="boxFingerprint">...</div> -->
+
+      <!-- TOMBOL & AREA KAMERA QR/BARCODE HP -->
+      <div>
+        <button type="button" class="cam-btn" id="btnToggleCamera" onclick="toggleKameraQR()">📷 Aktifkan Kamera Scan QR/Barcode</button>
+      </div>
+      <div id="qr-reader"></div>
     </div>
 
-    <div id="video-container" style="display: none; justify-content: center; margin-top: 15px;">
-      <video id="video" width="480" height="360" style="border-radius: 10px; border: 2px solid rgba(255,255,255,0.2);" autoplay muted playsinline></video>
-    </div>
-
-    <div class="alert-box" id="alertBox" style="display: none; padding: 10px; border-radius: 8px; margin-top: 15px; font-weight: bold;"></div>
+    <div class="alert-box" id="alertBox" style="display: none; padding: 12px; border-radius: 8px; margin-top: 15px; font-weight: bold;"></div>
     <hr>
     <a href="login.html" class="login-btn">⚙️ Masuk ke Dashboard Admin</a>
   </div>
 
-  <!-- PENANDA ROLE TERMINAL UNTUK JAVASCRIPT -->
   <script>
     const TERMINAL_ROLE = "SISWA";
   </script>
-
-  <!-- PEMANGGILAN SCRIPT -->
   <script src="./js/config.js?v=5.0"></script>
   <script src="./js/api.js?v=5.0"></script>
   <script src="./js/pages/geofencing.js?v=5.0"></script>
-
-  <!-- 1. Panggil attendance-app_2.js terlebih dahulu (Berisi Helper Liveness EAR & MAR) -->
-  <script src="./js/pages/attendance-app_2.js?v=8.3"></script>
-
-  <!-- 2. Panggil attendance-app.js setelahnya (Berisi Logika Utama Terminal Absensi) -->
-  <script src="./js/pages/attendance-app.js?v=8.3"></script>
+  <script src="./js/pages/attendance-siswa.js?v=1.3"></script>
 </body>
 </html>
